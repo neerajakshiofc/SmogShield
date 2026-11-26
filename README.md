@@ -1,3 +1,5 @@
+**Live demo:** https://smogshield-tuml.onrender.com/
+
 # SmogShield: GenAI assistant for winter smog
 
 Helps families and communities cut their exposure to smog and their own emissions, with personalised routines,
