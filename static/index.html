@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SmogShield - Breathe smarter this winter</title>
+<style>
+:root{--bg:#f6f8fb;--card:#fff;--tx:#14202e;--mu:#5b6b7c;--ac:#0f766e;--bd:#e2e8f0}
+@media(prefers-color-scheme:dark){:root{--bg:#0e141b;--card:#17202b;--tx:#e8eef5;--mu:#9aa9b8;--ac:#2dd4bf;--bd:#27333f}}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:var(--tx)}
+main{max-width:880px;margin:auto;padding:20px}h1{margin:0 0 4px}p.sub{color:var(--mu);margin-top:0}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:16px;margin:14px 0}
+label{display:block;font-size:13px;color:var(--mu);margin:8px 0 3px}
+input,select,button{font:inherit;padding:9px;border-radius:9px;border:1px solid var(--bd);background:var(--bg);color:var(--tx);width:100%}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
+.chips label{display:inline-flex;gap:5px;align-items:center;margin:4px 10px 0 0;color:var(--tx)}.chips input{width:auto}
+button{background:var(--ac);color:#fff;border:0;cursor:pointer;font-weight:600;margin-top:12px}
+.aqi{display:flex;gap:16px;align-items:center;flex-wrap:wrap}.big{font-size:44px;font-weight:700}
+.pill{padding:3px 10px;border-radius:99px;color:#fff;font-size:13px}
+.bar{height:8px;border-radius:5px;background:var(--bd);overflow:hidden}.bar i{display:block;height:100%;background:var(--ac)}
+.act{display:grid;gap:4px;padding:10px 0;border-top:1px solid var(--bd)}.act:first-child{border:0}
+.mu{color:var(--mu);font-size:13px}.hidden{display:none}h3{margin:0 0 8px}
+</style></head><body><main>
+<h1>SmogShield</h1><p class="sub">Your family's winter-smog coach: live air data + personalised, low-cost, low-emission habits, with the impact of each choice explained.</p>
+<form id="f" class="card">
+ <div class="grid">
+  <div><label>City</label><input id="city" value="Delhi" required></div>
+  <div><label>Commute</label><select id="commute"><option>two-wheeler</option><option>car</option><option>bus</option><option>metro</option><option>walk</option><option>cycle</option><option value="wfh">work from home</option></select></div>
+  <div><label>One-way distance (km)</label><input id="km" type="number" value="8" min="0"></div>
+  <div><label>Cooking fuel</label><select id="cooking"><option>gas</option><option>induction</option><option>biomass</option></select></div>
+  <div><label>Winter heating</label><select id="heating"><option>none</option><option>electric</option><option>biomass</option></select></div>
+  <div><label>Budget</label><select id="budget"><option>low</option><option>medium</option><option>high</option></select></div>
+  <div><label>Language</label><select id="lang"><option>English</option><option>Hindi</option><option>Telugu</option><option>Tamil</option><option>Bengali</option><option>Marathi</option></select></div>
+  <div><label>What-if PM2.5 (optional, ug/m3)</label><input id="sim" type="number" placeholder="e.g. 180"></div>
+ </div>
+ <label>Who lives with you?</label>
+ <div class="chips" id="members"><label><input type="checkbox" value="child">Child</label><label><input type="checkbox" value="elder">Elder</label><label><input type="checkbox" value="pregnant">Pregnant</label><label><input type="checkbox" value="asthma">Asthma/heart condition</label><label><input type="checkbox" id="pur">Already have a purifier</label></div>
+ <button>Get my smog plan</button>
+</form>
+<div id="out" class="hidden">
+ <div class="card"><div class="aqi"><div><div class="mu" id="place"></div><div class="big" id="aqi"></div></div><div><span class="pill" id="cat"></span><p id="adv" style="margin:8px 0 0"></p><div class="mu" id="src"></div></div></div></div>
+ <div class="card"><h3>Your impact</h3><p>Following these steps could cut your daily PM2.5 exposure by about <b id="tot"></b>%<span id="co2"></span>.</p><div class="bar"><i id="barfill"></i></div><div id="acts"></div><p class="mu">Estimates based on simplified exposure modelling; not medical advice.</p></div>
+ <div class="card"><h3 id="head"></h3><div id="plan"></div></div>
+ <div class="card"><h3>Ask a follow-up</h3><div id="chatlog"></div><input id="q" placeholder="e.g. Is it safe for my son to play cricket today?"><button type="button" id="ask">Ask</button></div>
+</div>
+<p id="err" class="mu"></p>
+<script>
+const $=id=>document.getElementById(id);let ctx={},hist=[];
+const col={green:"#16a34a",yellow:"#ca8a04",orange:"#ea580c",red:"#dc2626",purple:"#9333ea",maroon:"#7f1d1d"};
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const sec=(t,items)=>items?.length?`<h4>${t}</h4>`+items.map(i=>`<div class="act"><b>${esc(i.time?i.time+": ":"")}${esc(i.tip)}</b><span class="mu">Why: ${esc(i.why)}</span></div>`).join(""):"";
+$("f").onsubmit=async e=>{e.preventDefault();$("err").textContent="Fetching live air quality & building your plan...";
+ const body={city:$("city").value,commute:$("commute").value,commute_km:+$("km").value,cooking:$("cooking").value,heating:$("heating").value,budget:$("budget").value,language:$("lang").value,
+  members:[...document.querySelectorAll("#members input[value]:checked")].map(x=>x.value),has_purifier:$("pur").checked,simulate_pm25:$("sim").value?+$("sim").value:null};
+ try{const r=await fetch("/api/plan",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+  if(!r.ok)throw new Error((await r.json()).detail||"Request failed");const d=await r.json();ctx=d;hist=[];$("chatlog").innerHTML="";
+  $("place").textContent=d.air.place+(d.air.simulated?" (simulated)":"")+" - PM2.5 "+d.air.pm2_5+" ug/m3";$("aqi").textContent="AQI "+d.air.us_aqi;
+  $("cat").textContent=d.impact.category.label;$("cat").style.background=col[d.impact.category.color];$("adv").textContent=d.advisory;$("src").textContent="Plan by: "+d.source;
+  $("tot").textContent=d.impact.combined_reduction_pct;$("barfill").style.width=d.impact.combined_reduction_pct+"%";
+  $("co2").textContent=d.impact.co2_kg_year>0?" and avoid ~"+d.impact.co2_kg_year+" kg CO2 per year":"";
+  $("acts").innerHTML=d.impact.actions.map(a=>`<div class="act"><b>${esc(a.title)}</b><span>${esc(a.how)}</span><span class="mu">Exposure -${a.saved_pct}%${a.co2_kg_day?" | CO2 -"+a.co2_kg_day+" kg/day":""} | Cost: ${esc(a.cost)}${a.note?" | "+esc(a.note):""}</span></div>`).join("")||"<p>Air is clean - no extra actions needed.</p>";
+  const p=d.plan;$("head").textContent=p.headline;$("plan").innerHTML=sec("Daily routine",p.daily_routine)+sec("Indoor air hacks",p.indoor_hacks)+sec("Sustainable swaps",p.sustainable_swaps)+(p.myth_buster?`<h4>Myth buster</h4><p>${esc(p.myth_buster)}</p>`:"");
+  $("out").classList.remove("hidden");$("err").textContent="";
+ }catch(x){$("err").textContent="Error: "+x.message}};
+$("ask").onclick=async()=>{const m=$("q").value.trim();if(!m)return;$("q").value="";
+ $("chatlog").innerHTML+=`<p><b>You:</b> ${esc(m)}</p>`;
+ const r=await fetch("/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({message:m,history:hist,context:{air:ctx.air,top_actions:ctx.impact.actions.slice(0,4)}})});
+ const d=await r.json();hist.push({role:"user",content:m},{role:"assistant",content:d.reply});$("chatlog").innerHTML+=`<p><b>SmogShield:</b> ${esc(d.reply)}</p>`};
+</script></main></body></html>
